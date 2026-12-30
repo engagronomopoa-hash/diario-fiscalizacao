@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <!-- Configurações para funcionar como App na Tela de Início do iOS -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Fiscalização">
+  <title>Diário de Fiscalização - Campo</title>
+  <style>
+    :root {
+      --primary: #1e5f38;
+      --primary-hover: #154628;
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --text: #212529;
+      --border: #ced4da;
+      --accent-draft: #e67e22;
+      --accent-sync: #2980b9;
+      --accent-sync-disabled: #8cbcdb;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background-color: var(--bg); color: var(--text); margin: 0; padding: 12px; }
+    .container { max-width: 650px; margin: 0 auto; background: var(--card); border-radius: 12px; padding: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+    h2 { color: var(--primary); margin-top: 0; text-align: center; }
+
+    /* Alerta de bloqueio de JavaScript (ex: App Arquivos do iOS / Quick Look) */
+    .js-blocked-warning {
+      background-color: #f8d7da;
+      color: #721c24;
+      border: 2px solid #f5c6cb;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 16px;
+      font-size: 0.9rem;
+      line-height: 1.4;
+    }
+
+    /* Alerta de WebView / WhatsApp */
+    .viewer-warning {
+      display: none;
+      background-color: #fff3cd;
+      color: #856404;
+      border: 2px solid #ffeeba;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 16px;
+      font-size: 0.9rem;
+      line-height: 1.4;
+    }
+    .viewer-warning strong { display: block; margin-bottom: 4px; font-size: 0.95rem; color: #721c24; }
+    
+    .sync-status {
+      display: flex; justify-content: space-between; align-items: center;
+      background: #eef5f0; padding: 10px 14px; border-radius: 8px; margin-bottom: 18px;
+      font-size: 0.9rem; font-weight: 500;
+    }
+    .badge { background: #e74c3c; color: white; border-radius: 12px; padding: 2px 8px; font-size: 0.8rem; }
+    .badge.empty { background: #27ae60; }
+
+    .form-group { margin-bottom: 16px; }
+    label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 0.95rem; }
+    input[type="text"], input[type="time"], select, textarea {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 1rem;
+      background-color: #fff;
+    }
+    textarea { resize: vertical; min-height: 80px; }
+    
+    .photo-box {
+      border: 2px dashed var(--border); border-radius: 8px; padding: 12px; text-align: center; background: #fafafa;
+    }
+    .photo-actions {
+      display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;
+    }
+    .photo-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 10px 14px; border-radius: 8px; font-size: 0.9rem; font-weight: 600;
+      cursor: pointer; margin-bottom: 0; color: white; flex: 1; min-width: 140px;
+    }
+    .photo-btn-camera { background-color: var(--primary); }
+    .photo-btn-gallery { background-color: #5c6bc0; }
+    .photo-btn-remove {
+      background-color: #e74c3c; color: white; border: none; padding: 6px 12px;
+      border-radius: 6px; font-size: 0.85rem; margin-top: 8px; cursor: pointer; display: none;
+    }
+    .file-input-hidden { display: none; }
+    .photo-preview { max-width: 100%; max-height: 180px; margin: 10px auto 0; border-radius: 6px; display: none; }
+
+    /* Barra de Progresso */
+    .progress-section {
+      display: none;
+      margin-top: 18px;
+      padding: 12px;
+      background: #f0f7fb;
+      border: 1px solid #bce1f5;
+      border-radius: 8px;
+    }
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--accent-sync);
+      margin-bottom: 6px;
+    }
+    .progress-bar-bg {
+      width: 100%;
+      height: 14px;
+      background: #d8eaf5;
+      border-radius: 7px;
+      overflow: hidden;
+    }
+    .progress-bar-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #2980b9, #27ae60);
+      transition: width 0.3s ease;
+    }
+
+    .btn-group { display: flex; flex-direction: column; gap: 10px; margin-top: 25px; }
+    button {
+      padding: 14px; border: none; border-radius: 8px; font-size: 1rem; font-weight: bold; cursor: pointer; transition: 0.2s;
+    }
+    .btn-draft { background-color: var(--accent-draft); color: white; }
+    .btn-save { background-color: var(--primary); color: white; }
+    .btn-sync { background-color: var(--accent-sync); color: white; }
+    
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.65;
+      filter: grayscale(30%);
+    }
+    .btn-sync:disabled {
+      background-color: var(--accent-sync-disabled);
+    }
+    button:not(:disabled):active { opacity: 0.85; transform: scale(0.98); }
+
+    .hidden { display: none; }
+    .feedback { padding: 12px; border-radius: 6px; margin-top: 15px; text-align: center; font-weight: 600; display: none; font-size: 0.95rem; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h2>Diário de Fiscalização</h2>
+
+  <!-- Visível apenas quando o visualizador (ex: app Arquivos do iOS) bloqueia JavaScript -->
+  <div id="jsBlockedWarning" class="js-blocked-warning">
+    <strong>⛔ Este visualizador bloqueou o funcionamento do formulário!</strong>
+    No iPhone/iPad, abrir o arquivo direto pelo app <b>Arquivos</b> impede o salvamento e a sincronização.<br>
+    👉 Para funcionar no iOS, acesse este formulário através de um link no <b>Safari</b> (hospedado na web) e adicione à Tela de Início.
+  </div>
+
+  <!-- Alerta exibido caso o arquivo seja aberto pelo visualizador do WhatsApp/Android -->
+  <div id="viewerWarning" class="viewer-warning">
+    <strong>⚠️ Atenção: Arquivo aberto fora do navegador!</strong>
+    Você abriu este formulário pelo visualizador interno (ex: WhatsApp). Nesse modo, <b>a câmera pode não abrir</b> e os dados offline podem ser perdidos.<br>
+    👉 Toque nos <b>3 pontinhos (⋮)</b> e escolha <b>"Abrir com Chrome"</b>, ou salve o arquivo no celular e abra pelo Chrome.
+  </div>
+
+  <div class="sync-status">
+    <span>Fila Offline: <strong id="filaCount" class="badge empty">0 pendente(s)</strong></span>
+    <span id="connectionState">● Verificando...</span>
+  </div>
+
+  <form id="fiscalizacaoForm">
+    
+    <!-- Lote -->
+    <div class="form-group">
+      <label for="lote">Lote:</label>
+      <select id="lote">
+        <option value="">Selecione o Lote...</option>
+        <option value="Norte">Norte</option>
+        <option value="Sul">Sul</option>
+      </select>
+    </div>
+
+    <!-- Fiscal -->
+    <div class="form-group">
+      <label for="fiscal">Fiscal:</label>
+      <select id="fiscal" onchange="toggleOutroFiscal(this.value)">
+        <option value="">Selecione o fiscal...</option>
+        <option value="Andrey da Silva Fraga - DW - Técnico Agrícola">Andrey da Silva Fraga (DW - Técnico Agrícola)</option>
+        <option value="Claudia Braga dos Santos - DW - Técnica Ambiental">Claudia Braga dos Santos (DW - Técnica Ambiental)</option>
+        <option value="Francieli de Borba Vargas - DW - Técnica Agrícola">Francieli de Borba Vargas (DW - Técnica Agrícola)</option>
+        <option value="Giovana Rodrigues de Godoy - DW - Técnica Ambiental">Giovana Rodrigues de Godoy (DW - Técnica Ambiental)</option>
+        <option value="Jeniffer Conte de Almeida - DW - Bióloga">Jeniffer Conte de Almeida (DW - Bióloga)</option>
+        <option value="Ketlin Liege Gatelli dos Santos - DW - Técnica Ambiental">Ketlin Liege Gatelli dos Santos (DW - Técnica Ambiental)</option>
+        <option value="Leonardo Felippe Piva - DW - Técnico Ambiental">Leonardo Felippe Piva (DW - Técnico Ambiental)</option>
+        <option value="Themis Kerber Horn - DW - Eng. Agronoma">Themis Kerber Horn (DW - Eng. Agronoma)</option>
+        <option value="Daniel Passos Serpa - PMPA">Daniel Passos Serpa - PMPA</option>
+        <option value="OUTRO">Outro (digitar nome)</option>
+      </select>
+    </div>
+    <div class="form-group hidden" id="boxOutroFiscal">
+      <label for="fiscalOutro">Informe o nome do fiscal:</label>
+      <input type="text" id="fiscalOutro" placeholder="Nome completo e cargo">
+    </div>
+
+    <!-- Protocolo -->
+    <div class="form-group">
+      <label for="protocolo">Protocolo:</label>
+      <input type="text" id="protocolo" placeholder="Informe o número do protocolo">
+    </div>
+
+    <!-- Horário chegada equipe -->
+    <div class="form-group">
+      <label for="horarioChegada">Horário de chegada da equipe:</label>
+      <input type="time" id="horarioChegada">
+    </div>
+
+    <!-- Caminhão -->
+    <div class="form-group">
+      <label for="caminhao">Caminhão:</label>
+      <select id="caminhao" onchange="toggleOutroCaminhao(this.value)">
+        <option value="">Selecione a placa...</option>
+        <option value="IXD5C59">IXD5C59</option>
+        <option value="IZB9E65">IZB9E65</option>
+        <option value="BEE6C38">BEE6C38</option>
+        <option value="QNN9679">QNN9679</option>
+        <option value="PYGOE07">PYGOE07</option>
+        <option value="GGU4E38">GGU4E38</option>
+        <option value="FULIC97">FULIC97</option>
+        <option value="GEN7A99">GEN7A99</option>
+        <option value="PUY5A46">PUY5A46</option>
+        <option value="KY17A91">KY17A91</option>
+        <option value="HLZ5751">HLZ5751</option>
+        <option value="OUTRO">Outro (digitar placa)</option>
+      </select>
+    </div>
+    <div class="form-group hidden" id="boxOutroCaminhao">
+      <label for="caminhaoOutro">Informe a placa do caminhão:</label>
+      <input type="text" id="caminhaoOutro" placeholder="Ex: ABC1D23">
+    </div>
+
+    <!-- Quantidade de funcionários presentes -->
+    <div class="form-group">
+      <label for="qtdFuncionarios">Quantidade de funcionários presentes:</label>
+      <select id="qtdFuncionarios">
+        <option value="">Selecione...</option>
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+        <option value="4">4</option>
+        <option value="5">5</option>
+        <option value="6">6</option>
+        <option value="7">7</option>
+        <option value="8">8</option>
+        <option value="9">9</option>
+        <option value="10">10</option>
+      </select>
+    </div>
+
+    <!-- Técnico da equipe presente -->
+    <div class="form-group">
+      <label for="tecnicoPresente">Técnico da equipe presente:</label>
+      <select id="tecnicoPresente" onchange="toggleIdentificacaoTecnico(this.value)">
+        <option value="">Selecione...</option>
+        <option value="Sim">Sim</option>
+        <option value="Não">Não</option>
+      </select>
+    </div>
+
+    <!-- Identificação (visível somente quando Técnico = Sim) -->
+    <div class="form-group hidden" id="boxIdentificacaoTecnico">
+      <label for="identificacaoTecnico">Identificação do técnico:</label>
+      <input type="text" id="identificacaoTecnico" placeholder="Informe o nome e/ou registro do técnico">
+    </div>
+
+    <!-- Foto equipe -->
+    <div class="form-group">
+      <label>Foto equipe (1 foto):</label>
+      <div class="photo-box">
+        <div class="photo-actions">
+          <label for="fotoEquipeCamera" class="photo-btn photo-btn-camera">📷 Tirar Foto</label>
+          <label for="fotoEquipeGaleria" class="photo-btn photo-btn-gallery">🖼️ Galeria</label>
+        </div>
+        <input type="file" id="fotoEquipeCamera" class="file-input-hidden" accept="image/*" capture="environment" onchange="previewImg(event, 'previewEquipe', 'btnRemoveEquipe')">
+        <input type="file" id="fotoEquipeGaleria" class="file-input-hidden" onchange="previewImg(event, 'previewEquipe', 'btnRemoveEquipe')">
+        <img id="previewEquipe" class="photo-preview" alt="Prévia Foto Equipe">
+        <button type="button" id="btnRemoveEquipe" class="photo-btn-remove" onclick="removerFoto('equipe')">🗑️ Remover foto</button>
+      </div>
+    </div>
+
+    <!-- Quantidade de motosserras -->
+    <div class="form-group">
+      <label for="qtdMotosserras">Quantidade de motosserras:</label>
+      <select id="qtdMotosserras">
+        <option value="">Selecione...</option>
+        <option value="0">0</option>
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+        <option value="4">4</option>
+        <option value="5">5</option>
+      </select>
+    </div>
+
+    <!-- Quantidade de motopodas -->
+    <div class="form-group">
+      <label for="qtdMotopodas">Quantidade de motopodas:</label>
+      <select id="qtdMotopodas">
+        <option value="">Selecione...</option>
+        <option value="0">0</option>
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+        <option value="4">4</option>
+        <option value="5">5</option>
+      </select>
+    </div>
+
+    <!-- Foto equipamentos -->
+    <div class="form-group">
+      <label>Foto equipamentos (1 foto):</label>
+      <div class="photo-box">
+        <div class="photo-actions">
+          <label for="fotoEquipCamera" class="photo-btn photo-btn-camera">📷 Tirar Foto</label>
+          <label for="fotoEquipGaleria" class="photo-btn photo-btn-gallery">🖼️ Galeria</label>
+        </div>
+        <input type="file" id="fotoEquipCamera" class="file-input-hidden" accept="image/*" capture="environment" onchange="previewImg(event, 'previewEquipamentos', 'btnRemoveEquip')">
+        <input type="file" id="fotoEquipGaleria" class="file-input-hidden" onchange="previewImg(event, 'previewEquipamentos', 'btnRemoveEquip')">
+        <img id="previewEquipamentos" class="photo-preview" alt="Prévia Foto Equipamentos">
+        <button type="button" id="btnRemoveEquip" class="photo-btn-remove" onclick="removerFoto('equipamentos')">🗑️ Remover foto</button>
+      </div>
+    </div>
+
+    <!-- EPI completo -->
+    <div class="form-group">
+      <label for="epiCompleto">EPI completo:</label>
+      <select id="epiCompleto">
+        <option value="">Selecione...</option>
+        <option value="Sim">Sim</option>
+        <option value="Não">Não</option>
+      </select>
+    </div>
+
+    <!-- Intercorrências -->
+    <div class="form-group">
+      <label for="intercorrencias">Intercorrências:</label>
+      <textarea id="intercorrencias" placeholder="Descreva qualquer desvio, acidente ou observação..."></textarea>
+    </div>
+
+    <!-- Barra de Progresso da Sincronização -->
+    <div id="progressSection" class="progress-section">
+      <div class="progress-header">
+        <span id="progressText">Iniciando sincronização...</span>
+        <span id="progressPercent">0%</span>
+      </div>
+      <div class="progress-bar-bg">
+        <div id="progressBarFill" class="progress-bar-fill"></div>
+      </div>
+    </div>
+
+    <!-- Botões de Ação -->
+    <div class="btn-group">
+      <button type="button" id="btnDraft" class="btn-draft" onclick="salvarProgresso()">💾 Salvar Progresso</button>
+      <button type="button" id="btnSaveOffline" class="btn-save" onclick="salvarOffline()">📥 Salvar Coleta Offline (Concluir)</button>
+      <button type="button" id="btnSync" class="btn-sync" onclick="sincronizarPlanilha()">🔄 Sincronizar com a Planilha</button>
+    </div>
+  </form>
+
+  <div id="feedback" class="feedback"></div>
+</div>
+
+<script>
+  // Se o JavaScript estiver rodando normalmente, oculta imediatamente o aviso de bloqueio
+  document.getElementById("jsBlockedWarning").style.display = "none";
+
+  // COLOQUE AQUI A URL GERADA NA IMPLANTAÇÃO DO GOOGLE APPS SCRIPT
+  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwjbugiCROe-JpAcdxfQ5H4VVsAQkPfWp12A3frvHeAKuwe21pmqy1gXfqXCbcd77cs/exec";
+
+  let fotoEquipeBase64 = "";
+  let fotoEquipamentosBase64 = "";
+  let isSyncing = false;
+
+  // Armazenamento seguro com fallback em memória caso o iOS/navegador bloqueie localStorage
+  const memoryStorage = {};
+  const safeStorage = {
+    available: null,
+    check: function() {
+      if (this.available !== null) return this.available;
+      try {
+        const testKey = "__storage_test__";
+        window.localStorage.setItem(testKey, "1");
+        window.localStorage.removeItem(testKey);
+        this.available = true;
+      } catch (e) {
+        this.available = false;
+      }
+      return this.available;
+    },
+    getItem: function(key) {
+      if (this.check()) return window.localStorage.getItem(key);
+      return memoryStorage[key] || null;
+    },
+    setItem: function(key, val) {
+      if (this.check()) {
+        window.localStorage.setItem(key, val);
+      } else {
+        memoryStorage[key] = val;
+      }
+    },
+    removeItem: function(key) {
+      if (this.check()) {
+        window.localStorage.removeItem(key);
+      } else {
+        delete memoryStorage[key];
+      }
+    }
+  };
+
+  window.addEventListener('DOMContentLoaded', () => {
+    verificarAmbienteVisualizador();
+    carregarProgresso();
+    atualizarContadorFila();
+    atualizarStatusConexao();
+  });
+
+  window.addEventListener('online', atualizarStatusConexao);
+  window.addEventListener('offline', atualizarStatusConexao);
+
+  function verificarAmbienteVisualizador() {
+    const isContentUri = window.location.protocol === "content:";
+    const isFileUri = window.location.protocol === "file:";
+    const ua = navigator.userAgent || "";
+    const isIOS = /iPad|iPhone|iPod/.test(ua);
+    const isWebView = /\bwv\b|Android.*Version\/[\d.]+/i.test(ua);
+
+    if (isContentUri || isWebView || (isIOS && (isFileUri || !safeStorage.check()))) {
+      document.getElementById("viewerWarning").style.display = "block";
+    }
+  }
+
+  function atualizarStatusConexao() {
+    const el = document.getElementById("connectionState");
+    if (navigator.onLine) {
+      el.textContent = "● Online";
+      el.style.color = "#27ae60";
+    } else {
+      el.textContent = "○ Offline";
+      el.style.color = "#e67e22";
+    }
+  }
+
+  function toggleOutroFiscal(val) {
+    const box = document.getElementById("boxOutroFiscal");
+    const input = document.getElementById("fiscalOutro");
+    if (val === "OUTRO") {
+      box.classList.remove("hidden");
+    } else {
+      box.classList.add("hidden");
+      input.value = "";
+    }
+  }
+
+  function toggleOutroCaminhao(val) {
+    const box = document.getElementById("boxOutroCaminhao");
+    const input = document.getElementById("caminhaoOutro");
+    if (val === "OUTRO") {
+      box.classList.remove("hidden");
+    } else {
+      box.classList.add("hidden");
+      input.value = "";
+    }
+  }
+
+  function toggleIdentificacaoTecnico(val) {
+    const box = document.getElementById("boxIdentificacaoTecnico");
+    const input = document.getElementById("identificacaoTecnico");
+    if (val === "Sim") {
+      box.classList.remove("hidden");
+    } else {
+      box.classList.add("hidden");
+      input.value = "";
+    }
+  }
+
+  function previewImg(event, previewId, removeBtnId) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const img = new Image();
+      img.onload = function() {
+        const canvas = document.createElement("canvas");
+        const MAX_WIDTH = 1200;
+        const scaleSize = MAX_WIDTH / img.width;
+        canvas.width = (img.width > MAX_WIDTH) ? MAX_WIDTH : img.width;
+        canvas.height = (img.width > MAX_WIDTH) ? (img.height * scaleSize) : img.height;
+
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const compressedBase64 = canvas.toDataURL("image/jpeg", 0.75);
+
+        const preview = document.getElementById(previewId);
+        preview.src = compressedBase64;
+        preview.style.display = "block";
+        document.getElementById(removeBtnId).style.display = "inline-block";
+
+        if (previewId === 'previewEquipe') fotoEquipeBase64 = compressedBase64;
+        if (previewId === 'previewEquipamentos') fotoEquipamentosBase64 = compressedBase64;
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function removerFoto(tipo) {
+    if (tipo === 'equipe') {
+      fotoEquipeBase64 = "";
+      document.getElementById("fotoEquipeCamera").value = "";
+      document.getElementById("fotoEquipeGaleria").value = "";
+      document.getElementById("previewEquipe").style.display = "none";
+      document.getElementById("previewEquipe").src = "";
+      document.getElementById("btnRemoveEquipe").style.display = "none";
+    } else if (tipo === 'equipamentos') {
+      fotoEquipamentosBase64 = "";
+      document.getElementById("fotoEquipCamera").value = "";
+      document.getElementById("fotoEquipGaleria").value = "";
+      document.getElementById("previewEquipamentos").style.display = "none";
+      document.getElementById("previewEquipamentos").src = "";
+      document.getElementById("btnRemoveEquip").style.display = "none";
+    }
+  }
+
+  function getFormData() {
+    const selFiscal = document.getElementById("fiscal").value;
+    const finalFiscal = selFiscal === "OUTRO" ? document.getElementById("fiscalOutro").value.trim() : selFiscal;
+
+    const selCaminhao = document.getElementById("caminhao").value;
+    const finalCaminhao = selCaminhao === "OUTRO" ? document.getElementById("caminhaoOutro").value.trim() : selCaminhao;
+
+    const selTecnico = document.getElementById("tecnicoPresente").value;
+    const identTecnico = selTecnico === "Sim" ? document.getElementById("identificacaoTecnico").value.trim() : "";
+
+    return {
+      lote: document.getElementById("lote").value,
+      fiscal: finalFiscal,
+      fiscalSelectRaw: selFiscal,
+      fiscalOutroRaw: document.getElementById("fiscalOutro").value,
+      protocolo: document.getElementById("protocolo").value.trim(),
+      horarioChegada: document.getElementById("horarioChegada").value,
+      caminhao: finalCaminhao,
+      caminhaoSelectRaw: selCaminhao,
+      caminhaoOutroRaw: document.getElementById("caminhaoOutro").value,
+      qtdFuncionarios: document.getElementById("qtdFuncionarios").value,
+      tecnicoPresente: selTecnico,
+      identificacaoTecnico: identTecnico,
+      fotoEquipeBase64: fotoEquipeBase64,
+      qtdMotosserras: document.getElementById("qtdMotosserras").value,
+      qtdMotopodas: document.getElementById("qtdMotopodas").value,
+      fotoEquipamentosBase64: fotoEquipamentosBase64,
+      epiCompleto: document.getElementById("epiCompleto").value,
+      intercorrencias: document.getElementById("intercorrencias").value.trim()
+    };
+  }
+
+  // 1. Salvar Progresso (Rascunho)
+  function salvarProgresso() {
+    if (isSyncing) return;
+    try {
+      const data = getFormData();
+      safeStorage.setItem("diario_fiscalizacao_rascunho", JSON.stringify(data));
+      if (!safeStorage.check()) {
+        mostrarFeedback("Salvo apenas na memória temporária (não feche a aba).", "#e67e22");
+      } else {
+        mostrarFeedback("Progresso salvo com sucesso! Você pode continuar depois.", "#27ae60");
+      }
+    } catch (e) {
+      mostrarFeedback("Não foi possível salvar localmente.", "#e74c3c");
+    }
+  }
+
+  function carregarProgresso() {
+    try {
+      const rascunho = safeStorage.getItem("diario_fiscalizacao_rascunho");
+      if (!rascunho) return;
+
+      const data = JSON.parse(rascunho);
+      document.getElementById("lote").value = data.lote || "";
+      document.getElementById("fiscal").value = data.fiscalSelectRaw || "";
+      toggleOutroFiscal(data.fiscalSelectRaw || "");
+      document.getElementById("fiscalOutro").value = data.fiscalOutroRaw || "";
+
+      document.getElementById("protocolo").value = data.protocolo || "";
+      document.getElementById("horarioChegada").value = data.horarioChegada || "";
+      document.getElementById("caminhao").value = data.caminhaoSelectRaw || "";
+      toggleOutroCaminhao(data.caminhaoSelectRaw || "");
+      document.getElementById("caminhaoOutro").value = data.caminhaoOutroRaw || "";
+      
+      document.getElementById("qtdFuncionarios").value = data.qtdFuncionarios || "";
+      document.getElementById("tecnicoPresente").value = data.tecnicoPresente || "";
+      toggleIdentificacaoTecnico(data.tecnicoPresente || "");
+      document.getElementById("identificacaoTecnico").value = data.identificacaoTecnico || "";
+
+      document.getElementById("qtdMotosserras").value = data.qtdMotosserras || "";
+      document.getElementById("qtdMotopodas").value = data.qtdMotopodas || "";
+      document.getElementById("epiCompleto").value = data.epiCompleto || "";
+      document.getElementById("intercorrencias").value = data.intercorrencias || "";
+
+      if (data.fotoEquipeBase64) {
+        fotoEquipeBase64 = data.fotoEquipeBase64;
+        const p = document.getElementById("previewEquipe");
+        p.src = fotoEquipeBase64;
+        p.style.display = "block";
+        document.getElementById("btnRemoveEquipe").style.display = "inline-block";
+      }
+      if (data.fotoEquipamentosBase64) {
+        fotoEquipamentosBase64 = data.fotoEquipamentosBase64;
+        const p = document.getElementById("previewEquipamentos");
+        p.src = fotoEquipamentosBase64;
+        p.style.display = "block";
+        document.getElementById("btnRemoveEquip").style.display = "inline-block";
+      }
+    } catch (e) {
+      console.error("Erro ao carregar rascunho:", e);
+    }
+  }
+
+  // 2. Salvar Coleta Concluída Offline (sem campos obrigatórios)
+  function salvarOffline() {
+    if (isSyncing) return;
+    try {
+      const data = getFormData();
+      const now = new Date();
+      data.timestamp = now.toLocaleDateString("pt-BR") + " " + now.toLocaleTimeString("pt-BR");
+
+      const fila = JSON.parse(safeStorage.getItem("diario_fiscalizacao_fila") || "[]");
+      fila.push(data);
+      safeStorage.setItem("diario_fiscalizacao_fila", JSON.stringify(fila));
+
+      safeStorage.removeItem("diario_fiscalizacao_rascunho");
+      document.getElementById("fiscalizacaoForm").reset();
+      removerFoto('equipe');
+      removerFoto('equipamentos');
+      toggleOutroFiscal("");
+      toggleOutroCaminhao("");
+      toggleIdentificacaoTecnico("");
+
+      atualizarContadorFila();
+      if (!safeStorage.check()) {
+        mostrarFeedback("Coleta salva na memória temporária! Sincronize antes de fechar a página.", "#e67e22");
+      } else {
+        mostrarFeedback("Coleta concluída e salva na fila offline com sucesso!", "#27ae60");
+      }
+    } catch (e) {
+      mostrarFeedback("Erro ao salvar na fila offline. Espaço cheio ou bloqueado pelo navegador.", "#e74c3c");
+    }
+  }
+
+  function atualizarContadorFila() {
+    try {
+      const fila = JSON.parse(safeStorage.getItem("diario_fiscalizacao_fila") || "[]");
+      const countEl = document.getElementById("filaCount");
+      countEl.textContent = `${fila.length} pendente(s)`;
+      countEl.className = fila.length > 0 ? "badge" : "badge empty";
+    } catch (e) {}
+  }
+
+  // 3. Sincronização Segura Item a Item
+  async function sincronizarPlanilha() {
+    if (isSyncing) return;
+
+    if (!navigator.onLine) {
+      mostrarFeedback("Você está sem conexão com a internet no momento.", "#e67e22");
+      return;
+    }
+
+    let fila = [];
+    try {
+      fila = JSON.parse(safeStorage.getItem("diario_fiscalizacao_fila") || "[]");
+    } catch (e) {
+      mostrarFeedback("Erro ao ler a fila offline.", "#e74c3c");
+      return;
+    }
+
+    const totalItens = fila.length;
+
+    if (totalItens === 0) {
+      mostrarFeedback("Nenhuma coleta pendente para sincronizar.", "#2980b9");
+      return;
+    }
+
+    if (SCRIPT_URL === "SUA_URL_DO_APPS_SCRIPT_AQUI") {
+      alert("Por favor, cole a URL gerada no Google Apps Script na constante SCRIPT_URL no código.");
+      return;
+    }
+
+    isSyncing = true;
+    const btnSync = document.getElementById("btnSync");
+    const btnDraft = document.getElementById("btnDraft");
+    const btnSaveOffline = document.getElementById("btnSaveOffline");
+
+    btnSync.disabled = true;
+    btnDraft.disabled = true;
+    btnSaveOffline.disabled = true;
+
+    const progressSection = document.getElementById("progressSection");
+    const progressText = document.getElementById("progressText");
+    const progressPercent = document.getElementById("progressPercent");
+    const progressBarFill = document.getElementById("progressBarFill");
+
+    progressSection.style.display = "block";
+    progressBarFill.style.width = "0%";
+    progressPercent.textContent = "0%";
+    progressText.textContent = `Preparando envio de ${totalItens} coleta(s)...`;
+
+    let enviadosComSucesso = 0;
+
+    try {
+      while (fila.length > 0) {
+        const itemAtual = fila[0];
+        const indiceEnvio = enviadosComSucesso + 1;
+
+        btnSync.textContent = `⏳ Sincronizando (${indiceEnvio} de ${totalItens})...`;
+        progressText.textContent = `Enviando vistoria ${itemAtual.protocolo ? "Protocolo " + itemAtual.protocolo : "#" + indiceEnvio} (${indiceEnvio} de ${totalItens})...`;
+
+        const response = await fetch(SCRIPT_URL, {
+          method: "POST",
+          body: JSON.stringify(itemAtual),
+          headers: { "Content-Type": "text/plain;charset=utf-8" }
+        });
+
+        const res = await response.json();
+
+        if (res.status === "success") {
+          fila.shift();
+          safeStorage.setItem("diario_fiscalizacao_fila", JSON.stringify(fila));
+          enviadosComSucesso++;
+
+          const percent = Math.round((enviadosComSucesso / totalItens) * 100);
+          progressBarFill.style.width = `${percent}%`;
+          progressPercent.textContent = `${percent}%`;
+          atualizarContadorFila();
+        } else {
+          throw new Error(res.message || "Falha retornada pelo servidor.");
+        }
+      }
+
+      progressText.textContent = "✓ Sincronização concluída com sucesso!";
+      mostrarFeedback(`Sucesso! ${enviadosComSucesso} coleta(s) gravada(s) na planilha sem duplicidades.`, "#27ae60");
+
+      setTimeout(() => {
+        progressSection.style.display = "none";
+      }, 3500);
+
+    } catch (err) {
+      console.error(err);
+      mostrarFeedback(`A sincronização parou devido a instabilidade de rede. ${enviadosComSucesso} foram enviadas e o restante permanece seguro na fila.`, "#e74c3c");
+    } finally {
+      isSyncing = false;
+      btnSync.disabled = false;
+      btnDraft.disabled = false;
+      btnSaveOffline.disabled = false;
+      btnSync.textContent = "🔄 Sincronizar com a Planilha";
+      atualizarContadorFila();
+    }
+  }
+
+  function mostrarFeedback(msg, cor) {
+    const fb = document.getElementById("feedback");
+    fb.style.display = "block";
+    fb.style.backgroundColor = cor;
+    fb.style.color = "white";
+    fb.textContent = msg;
+    setTimeout(() => { fb.style.display = "none"; }, 7000);
+  }
+</script>
+
+</body>
+</html>
